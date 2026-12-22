@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {useForm} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
@@ -24,13 +24,24 @@ type Values=z.infer<typeof signIn>
 type Props={registerMode:boolean,enter:(user:Account)=>Promise<void>,notify:(s:string)=>void}
 export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
   const navigate=useNavigate()
+  const googleWrap=useRef<HTMLDivElement>(null)
   const [show,setShow]=useState(false)
   const [error,setError]=useState('')
   const [demos,setDemos]=useState<{label:string,email:string}[]>([])
   const [demoBusy,setDemoBusy]=useState(false)
+  const [googleScale,setGoogleScale]=useState(1)
   const {register,getValues,handleSubmit,formState:{errors,isSubmitting}}=useForm<Values>({
     resolver:zodResolver(newCompany?registration:signIn)
   })
+  useEffect(()=>{
+    const parent=googleWrap.current?.parentElement
+    if(!parent)return
+    const resize=()=>setGoogleScale(Math.min(parent.clientWidth/400,1.1))
+    resize()
+    const observer=new ResizeObserver(resize)
+    observer.observe(parent)
+    return ()=>observer.disconnect()
+  },[])
   useEffect(()=>{
     if(newCompany)return
     void import('../admin/Directory')
@@ -105,7 +116,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     </form>
     {import.meta.env.VITE_GOOGLE_CLIENT_ID&&<div className="my-5 space-y-3">
       <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200"/><span>OR</span><span className="h-px flex-1 bg-slate-200"/></div>
-      <div className="flex justify-center"><GoogleLogin text={newCompany?'signup_with':'signin_with'} shape="rectangular" theme="outline" size="large" width={400}
+      <div ref={googleWrap} className="auth-google-button flex justify-center" style={{transform:`scaleX(${googleScale})`}}><GoogleLogin text={newCompany?'signup_with':'signin_with'} shape="rectangular" theme="outline" size="large" width={400}
         onSuccess={googleSuccess} onError={()=>setError('Google sign in failed. Please try again.')}/></div>
     </div>}
     <p className="text-center">{newCompany?'Already registered?':'New customer?'} <Link onClick={()=>notify('')} to={newCompany?'/login':'/register'}>{newCompany?'Sign in':'Register your company'}</Link></p>
