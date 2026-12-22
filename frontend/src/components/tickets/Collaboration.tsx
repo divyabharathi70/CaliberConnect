@@ -18,16 +18,18 @@ const emptyNote={technicalFindings:'',investigationSteps:'',identifiedCause:'',s
 function date(value?:string){return value?new Date(value).toLocaleString():'—'}
 function initials(name:string){return name.split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase()}
 
-export default function Collaboration({ticketId,user}:{ticketId:string,user:{id:string,role:string}}){
+export default function Collaboration({ticketId,user,inviteRequest=0}:{ticketId:string,user:{id:string,role:string},inviteRequest?:number}){
   const path=`/tickets/${ticketId}/collaboration`
   const [data,setData]=useState<CollaborationData>(),[candidates,setCandidates]=useState<Candidate[]>([])
   const [messages,setMessages]=useState<Message[]>([]),[notes,setNotes]=useState<Note[]>([]),[activity,setActivity]=useState<Activity[]>([])
   const [contributions,setContributions]=useState<Record<string,number>>({})
   const [revision,reload]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
+  const [showNotes,setShowNotes]=useState(false)
   const [dialog,setDialog]=useState(false),[search,setSearch]=useState(''),[department,setDepartment]=useState(''),[selected,setSelected]=useState<string[]>([]),[reason,setReason]=useState('')
   const [message,setMessage]=useState(''),[messageFiles,setMessageFiles]=useState<File[]>([]),[note,setNote]=useState(emptyNote),[noteFiles,setNoteFiles]=useState<File[]>([])
   const [editing,setEditing]=useState<string>(),[editNote,setEditNote]=useState(emptyNote),[editFiles,setEditFiles]=useState<File[]>([])
   function refresh(){reload(value=>value+1)}
+  useEffect(()=>{if(inviteRequest>0)setDialog(true)},[inviteRequest])
   useLive('collaboration:invited',refresh);useLive('collaboration:accepted',refresh);useLive('collaboration:agent-added',refresh);useLive('collaboration:declined',refresh)
   useLive('collaboration:agent-removed',refresh);useLive('collaboration:message',refresh);useLive('collaboration:note-added',refresh)
   useLive('collaboration:completed',refresh);useLive('collaboration:updated',refresh)
@@ -62,8 +64,15 @@ export default function Collaboration({ticketId,user}:{ticketId:string,user:{id:
   }
   async function invite(event:FormEvent){
     event.preventDefault()
-    const sent=await run(()=>api.post(path+'/invitations',{agentIds:selected,reason}),`${selected.length} collaboration invitation${selected.length===1?'':'s'} sent.`)
-    if(sent){setDialog(false);setSelected([]);setReason('')}
+    if(busy||!selected.length)return
+    const agentIds=[...selected],count=selected.length
+    setDialog(false);setBusy(true);setError('');setNotice('')
+    try{
+      await api.post(path+'/invitations',{agentIds,reason})
+      setNotice(`${count} collaboration invitation${count===1?'':'s'} sent.`)
+      setSelected([]);setReason('');refresh()
+    }catch(error){setDialog(false);setNotice('');setError(errorText(error))}
+    finally{setBusy(false)}
   }
   async function sendMessage(event:FormEvent){
     event.preventDefault()
@@ -142,7 +151,8 @@ export default function Collaboration({ticketId,user}:{ticketId:string,user:{id:
             <Upload select={setMessageFiles} label="Attachments (optional)"/><button className="primary !w-auto px-3" disabled={busy||!message.trim()}><Send size={15}/>Send internal message</button></form>}
         </div>
         <div className="space-y-4 rounded-xl border p-4">
-          <div><h4 className="font-semibold">Investigation notes</h4><p className="text-xs text-slate-500">Record technical findings and next steps for the support team.</p></div>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">Investigation notes</h4><p className="text-xs text-slate-500">Record technical findings and next steps for the support team.</p></div>
+            <button type="button" className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50" aria-expanded={showNotes} onClick={()=>setShowNotes(true)}>View investigation notes{notes.length?` (${notes.length})`:''}</button></div>
           {canWrite&&<form className="space-y-2 rounded-lg bg-slate-50 p-3" onSubmit={saveNote}>
             <label>Technical findings<textarea className="mt-1 w-full" rows={2} required maxLength={4000} value={note.technicalFindings} onChange={event=>setNote({...note,technicalFindings:event.target.value})}/></label>
             <label>Investigation steps<textarea className="mt-1 w-full" rows={2} required maxLength={4000} value={note.investigationSteps} onChange={event=>setNote({...note,investigationSteps:event.target.value})}/></label>
@@ -150,19 +160,25 @@ export default function Collaboration({ticketId,user}:{ticketId:string,user:{id:
               <label>Suggested next action<textarea className="mt-1 w-full" rows={2} maxLength={2000} value={note.suggestedNextAction} onChange={event=>setNote({...note,suggestedNextAction:event.target.value})}/></label></div>
             <Upload select={setNoteFiles} label="Attachments (optional)"/><button className="primary !w-auto px-3" disabled={busy||!note.technicalFindings.trim()||!note.investigationSteps.trim()}><Plus size={15}/>Add investigation note</button>
           </form>}
-          {!notes.length?<p className="text-sm text-slate-500">No investigation notes yet.</p>:<div className="max-h-96 space-y-3 overflow-y-auto">
-            {notes.map(item=><article key={item._id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><strong>{item.authorId.name}</strong><p className="text-xs text-slate-500">{date(item.createdAt)}{item.updatedAt!==item.createdAt?' · edited':''}</p></div>
-              {(user.role==='ADMIN'||user.id===item.authorId._id||data.primaryAssignee?._id===user.id)&&!editing&&<div className="flex gap-2"><button className="text-sm text-blue-700" onClick={()=>{setEditing(item._id);setEditNote({technicalFindings:item.technicalFindings,investigationSteps:item.investigationSteps,identifiedCause:item.identifiedCause,suggestedNextAction:item.suggestedNextAction})}}>Edit</button><button className="text-sm text-red-700" onClick={()=>void run(()=>api.delete(path+'/notes/'+item._id),'Investigation note deleted.')}>Delete</button></div>}</div>
-              {editing===item._id?<form className="mt-3 space-y-2" onSubmit={updateNote}>{(['technicalFindings','investigationSteps','identifiedCause','suggestedNextAction'] as const).map((key,index)=><label key={key}>{['Technical findings','Investigation steps','Identified cause','Suggested next action'][index]}<textarea className="mt-1 w-full" rows={2} maxLength={index<2?4000:2000} required={index<2} value={editNote[key]} onChange={event=>setEditNote({...editNote,[key]:event.target.value})}/></label>)}
-                <Upload select={setEditFiles} label="Add attachments (optional)"/><div className="flex gap-3"><button className="primary !w-auto px-3" disabled={busy}>Save</button><button type="button" onClick={()=>setEditing(undefined)}>Cancel</button></div></form>:<>
-                {!!item.history?.length&&<p className="mt-2 text-xs text-slate-500">Edited {item.history.length} time{item.history.length===1?'':'s'} · latest by {item.history[item.history.length-1]?.editorName??'a collaborator'}</p>}
-                {[['Technical findings',item.technicalFindings],['Investigation steps',item.investigationSteps],['Identified cause',item.identifiedCause],['Suggested next action',item.suggestedNextAction]].map(([label,value])=>value&&<div className="mt-3" key={label}><strong className="text-xs">{label}</strong><p className="whitespace-pre-wrap break-words text-sm">{value}</p></div>)}
-                {!!item.attachments?.length&&<div className="mt-2 space-y-1">{item.attachments.map(file=><button type="button" key={file._id} className="flex items-center gap-2 text-xs text-blue-700" onClick={()=>void downloadNoteFile(item._id,file)}><Paperclip size={13}/>{file.originalName}</button>)}</div>}
+        </div>
+      </div>
+      {showNotes&&<div className="fixed inset-0 z-[60] grid place-items-center bg-slate-900/50 p-4" onMouseDown={event=>{if(event.target===event.currentTarget){setShowNotes(false);setEditing(undefined)}}}>
+        <section role="dialog" aria-modal="true" aria-labelledby="investigation-notes-title" className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-xl border bg-white p-5 shadow-xl sm:p-6" onMouseDown={event=>event.stopPropagation()}>
+          <div className="mb-5 flex items-start justify-between gap-4 border-b pb-4"><div><h3 id="investigation-notes-title" className="text-xl font-semibold">Investigation notes</h3><p className="mt-1 text-sm text-slate-600">Technical findings and next steps recorded by the support team.</p></div>
+            <button type="button" aria-label="Close investigation notes" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-slate-600 hover:bg-slate-50" onClick={()=>{setShowNotes(false);setEditing(undefined)}}><X size={19}/></button></div>
+          {!notes.length?<p className="rounded-lg bg-slate-50 p-5 text-center text-slate-600">No investigation notes yet.</p>:<div className="space-y-4">
+            {notes.map(item=><article key={item._id} className="rounded-xl border bg-white p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"><div><strong className="text-base">{item.authorId.name}</strong><p className="mt-1 text-sm text-slate-500">Created {date(item.createdAt)}{item.updatedAt!==item.createdAt?' · edited':''}</p></div>
+              {(user.role==='ADMIN'||user.id===item.authorId._id||data.primaryAssignee?._id===user.id)&&!editing&&<div className="flex gap-2"><button type="button" className="rounded-lg border border-blue-200 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-50" onClick={()=>{setEditing(item._id);setEditNote({technicalFindings:item.technicalFindings,investigationSteps:item.investigationSteps,identifiedCause:item.identifiedCause,suggestedNextAction:item.suggestedNextAction})}}>Edit</button><button type="button" className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50" onClick={()=>void run(()=>api.delete(path+'/notes/'+item._id),'Investigation note deleted.')}>Delete</button></div>}</div>
+              {editing===item._id?<form className="mt-4 space-y-3" onSubmit={updateNote}>{(['technicalFindings','investigationSteps','identifiedCause','suggestedNextAction'] as const).map((key,index)=><label key={key}>{['Technical findings','Investigation steps','Identified cause','Suggested next action'][index]}<textarea className="mt-1 w-full" rows={3} maxLength={index<2?4000:2000} required={index<2} value={editNote[key]} onChange={event=>setEditNote({...editNote,[key]:event.target.value})}/></label>)}
+                <Upload select={setEditFiles} label="Add attachments (optional)"/><div className="flex flex-wrap gap-3"><button className="primary !w-auto px-4" disabled={busy}>Save changes</button><button type="button" className="rounded-lg border px-4 py-2" onClick={()=>setEditing(undefined)}>Cancel</button></div></form>:<>
+                {!!item.history?.length&&<p className="mt-3 text-xs text-slate-500">Edited {item.history.length} time{item.history.length===1?'':'s'} · latest by {item.history[item.history.length-1]?.editorName??'a collaborator'}</p>}
+                {[['Technical findings',item.technicalFindings],['Investigation steps',item.investigationSteps],['Identified cause',item.identifiedCause],['Suggested next action',item.suggestedNextAction]].map(([label,value])=>value&&<div className="mt-4" key={label}><h4 className="text-sm font-semibold text-slate-700">{label}</h4><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">{value}</p></div>)}
+                {!!item.attachments?.length&&<div className="mt-4"><h4 className="text-sm font-semibold text-slate-700">Attachments</h4><div className="mt-2 flex flex-wrap gap-2">{item.attachments.map(file=><button type="button" key={file._id} className="inline-flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-sm text-blue-700 hover:bg-blue-50" onClick={()=>void downloadNoteFile(item._id,file)}><Paperclip size={15}/>{file.originalName}</button>)}</div></div>}
               </>}
             </article>)}
           </div>}
-        </div>
-      </div>
+        </section>
+      </div>}
       {user.role==='ADMIN'&&<div className="rounded-xl border p-4"><h4 className="mb-3 font-semibold">Collaboration activity</h4>{activity.length?<ol className="space-y-3">{activity.slice().reverse().map(item=><li key={item._id} className="border-l-2 border-blue-200 pl-3"><strong className="text-sm">{item.actorName} · {item.action}</strong>{item.details&&<p className="text-sm text-slate-600">{item.details}</p>}<time className="text-xs text-slate-500">{date(item.timestamp)}</time></li>)}</ol>:<p className="text-sm text-slate-500">No collaboration activity yet.</p>}</div>}
     </>}
     {dialog&&<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onMouseDown={event=>{if(event.target===event.currentTarget)setDialog(false)}}>

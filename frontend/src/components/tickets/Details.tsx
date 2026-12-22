@@ -9,7 +9,7 @@ import {Downloads,Upload,uploadBody} from './Files'
 import {Conversation,Feedback} from './Conversation'
 import {Badge,date,type Options,type Ticket} from './Tickets'
 import {ConfirmAction} from '../common/ConfirmAction'
-import {RotateCcw,Trash2} from 'lucide-react'
+import {RotateCcw,Trash2,UserPlus} from 'lucide-react'
 import {IconAction} from '../common/IconAction'
 const ProjectContext=lazy(()=>import('../../pages/Projects').then(module=>({default:module.ProjectContext})))
 const Collaboration=lazy(()=>import('./Collaboration'))
@@ -22,6 +22,7 @@ export default function Details({id,user,options}:{id:string,user:Account,option
   const sequence=useRef(0)
   const path='/tickets/'+id
   const [ticket,set]=useState<Ticket>()
+  const [collaborationRequest,setCollaborationRequest]=useState({ticketId:'',version:0})
 
   const [error,fail]=useState('')
   const location=useLocation()
@@ -52,6 +53,7 @@ export default function Details({id,user,options}:{id:string,user:Account,option
       set(result.data);reset()
     }catch(e){fail(errorText(e))}
   }
+  useEffect(()=>{setCollaborationRequest({ticketId:'',version:0})},[id])
   useEffect(()=>{
     refresh()
 
@@ -82,6 +84,8 @@ export default function Details({id,user,options}:{id:string,user:Account,option
   const t=ticket
   const assigned=t.assignedAgentId?._id===user.id
   const collaborationAccess=admin||assigned||t.collaborators?.some(item=>item.agentId?._id===user.id)
+  const hasCollaborators=t.collaborators?.some(item=>!['DECLINED','REMOVED'].includes(item.status))??false
+  const collaborationOpen=admin||assigned?hasCollaborators||collaborationRequest.ticketId===id:collaborationAccess
   const active=!t.deletedAt&&!['RESOLVED','CLOSED','CANCELLED'].includes(t.status)
   const reassign=!!t.assignedAgentId
   const status=(value:string,label:string,description:string)=><button className="primary" onClick={()=>change('status',{status:value},label,description)}>{label}</button>
@@ -92,7 +96,8 @@ export default function Details({id,user,options}:{id:string,user:Account,option
   return <div className="space-y-4 break-words">
     <Link to={t.deletedAt?'/workspace/tickets?deleted=true':'/workspace/tickets'}>← {t.deletedAt?'Deleted tickets':'Tickets'}</Link>
     <div className="flex gap-3 items-center flex-wrap"><strong>{t.ticketNumber}</strong><Badge value={t.status}/><Badge value={t.priority}/></div>
-    <h2>{t.subject}</h2>{feedback}
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="min-w-0 flex-1">{t.subject}</h2>
+      {(admin||assigned)&&<button type="button" className="primary !w-auto shrink-0 px-3" onClick={()=>setCollaborationRequest(current=>({ticketId:id,version:current.version+1}))}><UserPlus size={16}/>Add collaborator</button>}</div>{feedback}
     {t.deletedAt&&<p className="rounded-lg bg-red-50 p-3 text-red-800">Deleted {date(t.deletedAt)} · Read-only history</p>}
     {destructive&&<ConfirmAction
       title={(destructive==='restore'?'Restore ':destructive==='cancel'?'Cancel ':'Delete ')+t.ticketNumber+'?'}
@@ -128,7 +133,7 @@ export default function Details({id,user,options}:{id:string,user:Account,option
     <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
       <div className="space-y-5 min-w-0">
         <div className="rounded-xl bg-white border p-6"><h3 className="font-semibold mb-3">Issue description</h3><div className="whitespace-pre-wrap">{t.description}</div></div>
-        {collaborationAccess&&<Suspense fallback={<div className="rounded-xl border bg-white p-5 text-slate-500">Loading internal collaboration…</div>}><Collaboration ticketId={id} user={{id:user.id,role:user.role}}/></Suspense>}
+        {collaborationOpen&&<Suspense fallback={<div className="rounded-xl border bg-white p-5 text-slate-500">Loading internal collaboration…</div>}><Collaboration key={id} ticketId={id} user={{id:user.id,role:user.role}} inviteRequest={collaborationRequest.ticketId===id?collaborationRequest.version:0}/></Suspense>}
         {t.projectId&&<Suspense fallback={<p>Loading project…</p>}>
           <ProjectContext id={t.projectId._id} componentId={t.projectComponentId} versionId={t.projectVersionId}/>
         </Suspense>}
