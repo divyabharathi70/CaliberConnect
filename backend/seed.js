@@ -1,0 +1,20 @@
+import bcrypt from 'bcrypt'
+import mongoose from 'mongoose'
+import { connect } from './config/db.js'
+import {demoAccountsEnabled} from './config/demo.js'
+import { Company, User } from './models/accounts.js'
+import { login } from './validators/auth.js'
+if(!demoAccountsEnabled())throw Error('Demo accounts require a configured development database')
+const {password} = login.parse({email:'seed@caliberconnect.test',password:process.env.SEED_PASSWORD})
+await connect()
+try {
+  const company = await Company.findOneAndUpdate({key:'abc technologies'},
+    {$setOnInsert:{companyName:'ABC Technologies',isActive:true,contactEmail:'customer@caliberconnect.test'}},
+    {returnDocument:'after',upsert:true})
+  if(!company.isActive || company.contactEmail!=='customer@caliberconnect.test') throw Error('Seed company conflict')
+  for(const [name,alias,role] of [['Customer','customer','CUSTOMER'],['Customer 2','customer2','CUSTOMER'],['Admin','admin','ADMIN']]){
+    const email=alias+'@caliberconnect.test'
+    await User.updateOne({email},{$setOnInsert:{name,email,role,isActive:true,password:await bcrypt.hash(password,12),
+      companyId:role==='CUSTOMER'?company.id:undefined}},{upsert:true})
+  }
+} finally { await mongoose.disconnect() }

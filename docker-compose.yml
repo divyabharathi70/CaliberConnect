@@ -1,0 +1,15 @@
+services:
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"]
+    volumes: ["data:/data/db"]
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: ["queue:/var/lib/rabbitmq"]
+volumes:
+  data:
+  queue:
