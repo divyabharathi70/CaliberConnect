@@ -12,7 +12,7 @@ try {
   await connect()
   const store=createStore()
   app.locals.store=store
-  const server = app.listen(env.PORT,'127.0.0.1')
+  const server = app.listen(env.PORT, '0.0.0.0')
   await once(server,'listening')
   console.log('API listening on '+env.PORT)
   store.start().catch(()=>console.warn('Redis unavailable'))
