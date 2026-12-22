@@ -9,7 +9,7 @@ const limit = rateLimit({windowMs:900000,limit:20,message:{message:'Try again in
 router.get('/demo-accounts',async(req,res)=>{
   const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
   check(demoAccountsEnabled()&&(local||process.env.DEMO_ACCOUNTS_ENABLED==='true'),404,'Resource not found')
-  res.json({accounts:await demoAccounts()})
+  res.json({accounts:await demoAccounts(),password:process.env.SEED_PASSWORD||''})
 })
 router.post('/register',limit,register)
 router.post('/login',limit,login)
