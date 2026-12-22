@@ -58,5 +58,6 @@ const schema=new Schema({
 })
 schema.index({eventId:1,userId:1},{unique:true})
 schema.index({userId:1,isRead:1,timestamp:-1})
+schema.index({userId:1,isRead:1,deletedAt:1,timestamp:-1})
 export const Notification=model('Notification',schema)
 
