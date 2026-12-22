@@ -47,8 +47,9 @@ function present(ticket,user){
   }
   return item
 }
-const populate=user=>[publicFiles,
+const populate=(user,compact=false)=>[publicFiles,
   {path:'assignedAgentId',select:'name'},{path:'projectId',select:'projectName components.name',
+    ...(compact?{select:'projectName'}:{}),
     ...(user.role==='CUSTOMER'?{match:customerProjectScope(user)}:{})},
   {path:'companyId',select:'companyName'},{path:'customerId',select:'name'},
   {path:'departmentId',select:'name'}
@@ -137,7 +138,10 @@ async function load(req,includeDeleted=false,allowCollaborator=false){
 }
 router.get('/:id',async(req,res)=>{
   const ticket=await load(req,true,true)
-  await ticket.populate([...populate(req.user),{path:'collaborators.agentId',select:'name email departmentId',populate:{path:'departmentId',select:'name'}}])
+  const collaborators=canAccessCollaboration(ticket,req.user)
+    ?[{path:'collaborators.agentId',select:'name email departmentId',populate:{path:'departmentId',select:'name'}}]
+    :[]
+  await ticket.populate([...populate(req.user,true),...collaborators])
   res.json(present(ticket,req.user))
 })
 router.get('/:id/history',async(req,res)=>res.json(present(await load(req,true),req.user).history))
