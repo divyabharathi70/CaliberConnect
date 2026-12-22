@@ -105,7 +105,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     </form>
     {import.meta.env.VITE_GOOGLE_CLIENT_ID&&<div className="my-5 space-y-3">
       <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200"/><span>OR</span><span className="h-px flex-1 bg-slate-200"/></div>
-      <div className="flex justify-center"><GoogleLogin text={newCompany?'signup_with':'signin_with'} shape="rectangular" theme="outline" width="360"
+      <div className="flex justify-center"><GoogleLogin text={newCompany?'signup_with':'signin_with'} shape="rectangular" theme="outline" size="large" width={400}
         onSuccess={googleSuccess} onError={()=>setError('Google sign in failed. Please try again.')}/></div>
     </div>}
     <p className="text-center">{newCompany?'Already registered?':'New customer?'} <Link onClick={()=>notify('')} to={newCompany?'/login':'/register'}>{newCompany?'Sign in':'Register your company'}</Link></p>

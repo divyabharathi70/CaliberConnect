@@ -61,7 +61,7 @@ section.auth-main{display:grid;min-width:0;min-height:100dvh;place-items:center;
 .auth-form form{margin-top:26px;margin-bottom:24px}
 .auth-form label{color:#172033;font-size:14px;font-weight:550}
 .auth-form input{height:48px;border-radius:9px}
-.auth-form .primary{min-height:48px}
+.auth-form .primary{width:100%;max-width:400px;height:40px;min-height:40px;margin-inline:auto}
 .auth-form a{color:#2563EB}
 .auth-form .demo-account-list{color:#172033}
 .brand img{width:27px;height:27px;object-fit:contain}
