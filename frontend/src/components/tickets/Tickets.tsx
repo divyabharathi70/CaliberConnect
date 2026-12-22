@@ -57,6 +57,8 @@ export default function Tickets({user}:{user:Account}){
   const [options,set]=useState<Options>()
   const [error,fail]=useState('')
   const [projects,save]=useState<ProjectChoice[]>([])
+  const [projectsLoaded,setProjectsLoaded]=useState(false)
+  const [projectsError,setProjectsError]=useState('')
   function refreshProjects(){
     void projectChoices().then(save).catch(()=>{})
   }
@@ -66,10 +68,16 @@ export default function Tickets({user}:{user:Account}){
   useLive('project:updated',refreshProjects)
   useLive('project:accessChanged',refreshProjects)
   useEffect(()=>{
-    Promise.all([api.get('/tickets/options'),projectChoices()])
-      .then(([r,items])=>{save(items);set(r.data)}).catch(e=>fail(errorText(e)))
+    let active=true
+    api.get('/tickets/options')
+      .then(r=>{if(active)set(r.data)})
+      .catch(e=>{if(active)fail(errorText(e))})
+    void projectChoices().then(items=>{if(active){save(items);setProjectsLoaded(true)}})
+      .catch(e=>{if(active){setProjectsError(errorText(e));setProjectsLoaded(true)}})
+    return ()=>{active=false}
   },[user])
-  if(!options)return <div className="p-8">{error||'Loading tickets…'}</div>
+  if(!options||(ticketId==='new'&&!projectsLoaded))return <div className="p-8">{error||'Loading tickets…'}</div>
+  if(ticketId==='new'&&projectsError)return <div className="p-8">{projectsError}</div>
   const props={user,options,projects}
   return <div className="p-5 md:p-8 max-w-[1600px] mx-auto">
     {!ticketId?<Queue {...props}/>:ticketId==='new' && user.role==='CUSTOMER'?<Create {...props}/>:

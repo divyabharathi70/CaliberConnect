@@ -38,15 +38,17 @@ knowledge.get('/',async(req,res)=>{
     check(req.user.role==='ADMIN',403,'Deleted articles are admin only')
     where.deletedAt={$ne:null}
   }
-  const departments=await Department.find().select('name').sort({name:1}).lean()
+  const departmentsPromise=Department.find().select('name').sort({name:1}).lean()
   if(q.department){
+    const departments=await departmentsPromise
     const departmentIds=q.department==='general'?departments.map(d=>d._id):[q.department]
     const authors=await User.distinct('_id',{role:'SUPPORT_AGENT',departmentId:{$in:departmentIds}})
     where.createdBy=q.department==='general'?{$nin:authors}:{$in:authors}
   }
   if(q.category)where.category=q.category
   if(q.search)where.$and=[{$or:['title','content','commonSymptoms','possibleRootCauses','keywords'].map(key=>({[key]:literal(q.search)}))}]
-  const [items,total]=await Promise.all([
+  const [departments,items,total]=await Promise.all([
+    departmentsPromise,
     KnowledgeArticle.find(where).sort({updatedAt:-1,_id:1}).skip((q.page-1)*10).limit(10)
       .populate('createdBy','departmentId role').lean(),
     KnowledgeArticle.countDocuments(where)])

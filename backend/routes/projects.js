@@ -39,11 +39,15 @@ router.get('/',async(req,res)=>{
     conditions.push({$or:['projectName','projectKey','description'].map(key=>({[key]:regex}))})
   }
   const where={$and:conditions}
-  const [items,total]=await Promise.all([
-    Project.find(where).populate(details).sort({[sort]:sort==='projectName'?1:-1,_id:1}).skip((page-1)*limit).limit(limit),
-    Project.countDocuments(where)
+  const projectQuery=Project.find(where)
+  if(req.user.role!=='CUSTOMER')projectQuery.populate(details)
+  const customerProjectIds=req.user.role==='CUSTOMER'?req.user.selectedProjectIds??[]:null
+  const [items,total,earlyCounts]=await Promise.all([
+    projectQuery.sort({[sort]:sort==='projectName'?1:-1,_id:1}).skip((page-1)*limit).limit(limit),
+    Project.countDocuments(where),
+    customerProjectIds?ticketCounts(req.user,customerProjectIds):Promise.resolve(null)
   ])
-  const counts=await ticketCounts(req.user,items.map(item=>item._id))
+  const counts=earlyCounts??await ticketCounts(req.user,items.map(item=>item._id))
   res.json({items:items.map(p=>({...projectView(p,req.user),counts:counts.get(p.id)})),total,page,limit})
 })
 
@@ -147,7 +151,7 @@ router.get('/:id',async(req,res)=>{
     Ticket.aggregate([{$match:{...ticketWhere,projectComponentId:{$ne:null}}},
       {$group:{_id:'$projectComponentId',total:{$sum:1},open:{$sum:{$cond:[
         {$in:['$status',['RESOLVED','CLOSED']]},0,1]}}}},{$sort:{total:-1,_id:1}}]),
-    item.populate(details)
+    req.user.role==='CUSTOMER'?Promise.resolve(item):item.populate(details)
   ])
   res.json({...projectView(item,req.user),counts:counts.get(item.id),tickets,documents,componentIssues})
 })

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { register,login,google,logout,demoLogin } from '../controllers/auth.js'
-import { authenticate,authorize,profile,check } from '../middleware/auth.js'
+import { authenticate,authorize,profile,check,restoreProfile } from '../middleware/auth.js'
 import {demoAccountsEnabled} from '../config/demo.js'
 import {demoAccounts} from '../services/demoAgents.js'
 const router = Router()
@@ -17,7 +17,7 @@ router.post('/demo-login',limit,demoLogin)
 router.post('/google',limit,google)
 router.post('/logout',authenticate,logout)
 const me = (req,res) => res.json(profile(req.user))
-router.get('/me',authenticate,me)
+router.get('/me',restoreProfile,me)
 for (const role of ['CUSTOMER','ADMIN','SUPPORT_AGENT']) {
   router.get('/workspace/'+role,authenticate,authorize(role),me)
 }

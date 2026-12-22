@@ -13,7 +13,8 @@ const claims = { issuer:'caliberconnect', audience:'portal' }
 export const sessionCookieName='caliberconnect_session'
 const production=process.env.NODE_ENV==='production'
 export const sessionCookieOptions={httpOnly:true,secure:production,sameSite:production?'none':'lax',path:'/'}
-export const issue = user => jwt.sign({ sub:user.id, role:user.role, companyId:user.companyId?.toString(), version:user.sessionVersion },
+export const issue = user => jwt.sign({ sub:user.id, role:user.role, name:user.name, email:user.email,
+  companyId:user.companyId?.toString(), version:user.sessionVersion },
   env.JWT_SECRET, {...claims, algorithm:'HS256', expiresIn:env.JWT_EXPIRES_IN })
 
 export function cookieToken(header='') {
@@ -38,6 +39,20 @@ export async function readSession(token) {
     :user.isActive
   check(payload.companyId?accountEnabled:await enabled(user),401,'Session ended')
   return {user,payload}
+}
+export function restoreProfile(req,res,next){
+  try{
+    const token=cookieToken(req.get('cookie'))||/^Bearer ([^ ]+)$/.exec(req.get('authorization'))?.[1]
+    const payload=jwt.verify(token,env.JWT_SECRET,{...claims,algorithms:['HS256']})
+    check(/^[a-f0-9]{24}$/.test(payload.sub)&&payload.exp,401,'Sign in again')
+    if(typeof payload.name!=='string'||typeof payload.email!=='string'||
+      !['CUSTOMER','SUPPORT_AGENT','ADMIN'].includes(payload.role))return authenticate(req,res,next)
+    req.user={id:payload.sub,name:payload.name,email:payload.email,role:payload.role,companyId:payload.companyId}
+    next()
+  }catch(error){
+    if(error.status===401)res.clearCookie(sessionCookieName,sessionCookieOptions)
+    next(error.status?error:Object.assign(new Error('Sign in again'),{status:401}))
+  }
 }
 export async function authenticate(req,res,next) {
   try {

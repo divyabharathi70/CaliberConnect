@@ -16,7 +16,7 @@ router.get('/',async(req,res)=>{
   const {role,companyId,_id}=req.user
   const admin=role==='ADMIN'
   const where=role==='SUPPORT_AGENT'?{...visibleTicket,assignedAgentId:_id}:scope(req.user)
-  const data=await cached(req,res,'dashboard','overview:'+role+':'+(admin?'all':_id),20,async()=>{
+  const dataPromise=cached(req,res,'dashboard','overview:'+role+':'+(admin?'all':_id),20,async()=>{
     const group=field=>[{$group:{_id:field,value:{$sum:1}}},{$project:{_id:0,name:'$_id',value:1}},{$sort:{value:-1}}]
     const now=new Date()
     const [stats]=await Ticket.aggregate([{$match:where},{$facet:{
@@ -78,9 +78,10 @@ router.get('/',async(req,res)=>{
     }
     return result
   })
-  const recent=await Ticket.find(where).sort({updatedAt:-1}).limit(6).select('ticketNumber subject priority status updatedAt history departmentId category issueType assignmentType assignedAt responseDeadline firstResponseAt resolutionDeadline projectId projectName projectComponentId')
+  const recentPromise=Ticket.find(where).sort({updatedAt:-1}).limit(6).select('ticketNumber subject priority status updatedAt history departmentId category issueType assignmentType assignedAt responseDeadline firstResponseAt resolutionDeadline projectId projectName projectComponentId')
     .populate('departmentId','name').populate({path:'projectId',select:'projectName components.name',
       ...(role==='CUSTOMER'?{match:customerProjectScope(req.user)}:{})})
+  const [data,recent]=await Promise.all([dataPromise,recentPromise])
   const activity=recent.map(t=>({id:t.id,number:t.ticketNumber,action:t.history.at(-1)?.action,
     time:t.history.at(-1)?.timestamp})).sort((a,b)=>b.time-a.time)
   const alerts=await Notification.find({userId:_id,isRead:false,deletedAt:null,ticketId:{$in:recent.map(t=>t._id)}})

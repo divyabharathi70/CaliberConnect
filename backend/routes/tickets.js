@@ -54,6 +54,8 @@ const populate=(user,compact=false)=>[publicFiles,
   {path:'companyId',select:'companyName'},{path:'customerId',select:'name'},
   {path:'departmentId',select:'name'}
 ]
+const listPopulate=user=>user.role==='CUSTOMER'?[{path:'assignedAgentId',select:'name'},
+  {path:'projectId',select:'projectName components.name',match:customerProjectScope(user)}]:populate(user)
 router.post('/',authorize('CUSTOMER'),upload,serialized(async(req,res)=>{
   const data=create.parse(req.body)
   const {companyId,_id:customerId}=req.user
@@ -118,7 +120,7 @@ router.get('/',async(req,res)=>{
   const [items,total]=await Promise.all([
     Ticket.find(where).select('-pending -history -assignments -resolutionDetails -description')
       .select(req.user.role==='CUSTOMER'||req.user.role==='SUPPORT_AGENT'?'-collaborators -collaborationActivity':'')
-      .sort({[sort]:sort==='responseDeadline'?1:-1,_id:1}).skip((page-1)*limit).limit(limit).populate(populate(req.user)),
+      .sort({[sort]:sort==='responseDeadline'?1:-1,_id:1}).skip((page-1)*limit).limit(limit).populate(listPopulate(req.user)),
     Ticket.countDocuments(where)
   ])
   res.json({items,total,page,limit})
