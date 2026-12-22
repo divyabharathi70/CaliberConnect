@@ -54,9 +54,9 @@ router.get('/customer-feedback',async(req,res)=>{
     CustomerFeedback.find(where).select('subject category rating status createdAt customerId companyId ticketId messages.senderRole').sort({createdAt:-1,_id:-1}).skip((q.page-1)*q.limit).limit(q.limit)
       .populate('customerId','name email companyId').populate('companyId','companyName').populate('ticketId','ticketNumber subject'),
     CustomerFeedback.countDocuments(where),
-    Promise.all(statuses.map(async status=>[status,await CustomerFeedback.countDocuments(customerWhere(req.user).customerId?{...customerWhere(req.user),status}:{status})]))
+    CustomerFeedback.aggregate([{$match:customerWhere(req.user)},{$group:{_id:'$status',count:{$sum:1}}}])
   ])
-  const counts=Object.fromEntries(summary)
+  const counts=Object.fromEntries(summary.map(({_id,count})=>[_id,count]))
   res.json({items:items.map(item=>({...item.toObject(),hasAdminReply:item.messages.some(message=>message.senderRole==='ADMIN')})),total,page:q.page,limit:q.limit,summary:{...counts,TOTAL:statuses.reduce((sum,status)=>sum+counts[status],0)}})
 })
 router.post('/customer-feedback',authorize('CUSTOMER'),upload,serialized(async(req,res)=>{

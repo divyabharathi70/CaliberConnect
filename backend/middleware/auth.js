@@ -13,7 +13,7 @@ const claims = { issuer:'caliberconnect', audience:'portal' }
 export const sessionCookieName='caliberconnect_session'
 const production=process.env.NODE_ENV==='production'
 export const sessionCookieOptions={httpOnly:true,secure:production,sameSite:production?'none':'lax',path:'/'}
-export const issue = user => jwt.sign({ sub:user.id, role:user.role, version:user.sessionVersion },
+export const issue = user => jwt.sign({ sub:user.id, role:user.role, companyId:user.companyId?.toString(), version:user.sessionVersion },
   env.JWT_SECRET, {...claims, algorithm:'HS256', expiresIn:env.JWT_EXPIRES_IN })
 
 export function cookieToken(header='') {
@@ -28,8 +28,15 @@ export async function readSession(token) {
     payload = jwt.verify(token, env.JWT_SECRET, {...claims, algorithms:['HS256']})
   } catch { check(false,401,'Sign in again') }
   check(/^[a-f0-9]{24}$/.test(payload.sub) && payload.exp,401,'Invalid session')
-  const user = await User.findById(payload.sub)
-  check(await enabled(user) && user.sessionVersion === payload.version,401,'Session ended')
+  const [user,activeCompany] = await Promise.all([
+    User.findById(payload.sub),
+    payload.companyId?Company.exists({_id:payload.companyId,isActive:true}):Promise.resolve(undefined)
+  ])
+  check(user&&user.sessionVersion===payload.version&&user.role===payload.role,401,'Session ended')
+  const accountEnabled=user.role==='CUSTOMER'
+    ?(payload.companyId&&String(user.companyId)===payload.companyId&&user.isActive&&user.approvalStatus==='APPROVED'&&activeCompany)
+    :user.isActive
+  check(payload.companyId?accountEnabled:await enabled(user),401,'Session ended')
   return {user,payload}
 }
 export async function authenticate(req,res,next) {

@@ -13,9 +13,11 @@ const router=Router()
 router.use(authenticate,async(req,res,next)=>{
   req.inbox={userId:req.user.id,deletedAt:null}
   if(req.method!=='DELETE'){
-    const ids=await Notification.distinct('ticketId',req.inbox)
-    const projectIds=await Notification.distinct('projectId',req.inbox)
-    const feedbackIds=await Notification.distinct('feedbackId',req.inbox)
+    const [ids,projectIds,feedbackIds]=await Promise.all([
+      Notification.distinct('ticketId',req.inbox),
+      Notification.distinct('projectId',req.inbox),
+      Notification.distinct('feedbackId',req.inbox)
+    ])
     const [tickets,projects,collaborations]=await Promise.all([
       Ticket.distinct('_id',{...scope(req.user),_id:{$in:ids}}),
       projectIds.length?Project.distinct('_id',{$and:[await projectScope(req.user),{_id:{$in:projectIds}}]}):[],
