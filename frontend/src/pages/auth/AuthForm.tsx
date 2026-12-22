@@ -35,7 +35,6 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     if(newCompany)return
     void import('../admin/Directory')
     void import('../Overview')
-    if(!import.meta.env.DEV&&!import.meta.env.VITE_DEMO_PASSWORD)return
     const controller=new AbortController()
     api.get('/auth/demo-accounts',{signal:controller.signal})
       .then(({data})=>{if(!controller.signal.aborted)setDemos(data.accounts)})

@@ -14,7 +14,7 @@ try {
   if(!company.isActive || company.contactEmail!=='customer@caliberconnect.test') throw Error('Seed company conflict')
   for(const [name,alias,role] of [['Customer','customer','CUSTOMER'],['Customer 2','customer2','CUSTOMER'],['Admin','admin','ADMIN']]){
     const email=alias+'@caliberconnect.test'
-    await User.updateOne({email},{$setOnInsert:{name,email,role,isActive:true,password:await bcrypt.hash(password,12),
+    await User.updateOne({email},{$set:{password:await bcrypt.hash(password,12)},$setOnInsert:{name,email,role,isActive:true,
       companyId:role==='CUSTOMER'?company.id:undefined}},{upsert:true})
   }
 } finally { await mongoose.disconnect() }
