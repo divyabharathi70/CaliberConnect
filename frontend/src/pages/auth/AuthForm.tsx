@@ -27,8 +27,8 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
   const [show,setShow]=useState(false)
   const [error,setError]=useState('')
   const [demos,setDemos]=useState<{label:string,email:string}[]>([])
-  const [demoPassword,setDemoPassword]=useState('')
-  const {register,reset,getValues,handleSubmit,formState:{errors,isSubmitting}}=useForm<Values>({
+  const [demoBusy,setDemoBusy]=useState(false)
+  const {register,getValues,handleSubmit,formState:{errors,isSubmitting}}=useForm<Values>({
     resolver:zodResolver(newCompany?registration:signIn)
   })
   useEffect(()=>{
@@ -37,7 +37,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     void import('../Overview')
     const controller=new AbortController()
     api.get('/auth/demo-accounts',{signal:controller.signal})
-      .then(({data})=>{if(!controller.signal.aborted){setDemos(data.accounts);setDemoPassword(data.password??'')}})
+      .then(({data})=>{if(!controller.signal.aborted)setDemos(data.accounts)})
       .catch(()=>{if(import.meta.env.DEV&&!controller.signal.aborted)setDemos([
         {label:'Admin',email:'admin@caliberconnect.test'},
         {label:'Customer',email:'customer@caliberconnect.test'}
@@ -61,6 +61,15 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
       const details=Object.entries(fields??{}).flatMap(([key,messages])=>(messages??[]).map(message=>(labels[key]??key)+': '+message))
       setError(details.length?details.join(' '):errorText(e))
     }
+  }
+  async function enterDemo(email:string){
+    setDemoBusy(true);setError('');notify('')
+    try{
+      const {data}=await api.post('/auth/demo-login',{email})
+      void preloadResource('/overview').catch(()=>{})
+      await enter(data.user)
+    }catch(e){setError(errorText(e))}
+    finally{setDemoBusy(false)}
   }
   async function googleSuccess(response:{credential?:string}){
     setError('');notify('')
@@ -103,9 +112,9 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     {!newCompany&&demos.length>0&&<div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <h3 className="mb-2 font-semibold">Demo accounts</h3>
       <div className="grid grid-cols-2 gap-2">
-        {demos.map(({label,email})=><button key={email} type="button" disabled={isSubmitting}
+        {demos.map(({label,email})=><button key={email} type="button" disabled={isSubmitting||demoBusy}
           className="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left text-sm font-semibold text-blue-800 hover:border-blue-300 hover:bg-blue-50"
-          onClick={()=>{reset({email,password:demoPassword??''});setError('');notify('');setShow(false)}}>
+          onClick={()=>void enterDemo(email)}>
           {label}
         </button>)}
       </div>
