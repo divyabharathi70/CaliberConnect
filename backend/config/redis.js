@@ -17,7 +17,7 @@ export function createStore(url=env.REDIS_URL){
     if(!redis.isReady)return
     let timer
     try{
-      return await Promise.race([fn(),new Promise(resolve=>{timer=setTimeout(resolve,600)})])
+      return await Promise.race([fn(),new Promise(resolve=>{timer=setTimeout(resolve,100)})])
     }catch{return undefined}
     finally{clearTimeout(timer)}
   }
