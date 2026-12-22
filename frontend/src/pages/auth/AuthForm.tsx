@@ -27,7 +27,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
   const [show,setShow]=useState(false)
   const [error,setError]=useState('')
   const [demos,setDemos]=useState<{label:string,email:string}[]>([])
-  const demoPassword=import.meta.env.DEV?import.meta.env.VITE_DEMO_PASSWORD:undefined
+  const demoPassword=import.meta.env.VITE_DEMO_PASSWORD
   const {register,reset,getValues,handleSubmit,formState:{errors,isSubmitting}}=useForm<Values>({
     resolver:zodResolver(newCompany?registration:signIn)
   })
@@ -35,11 +35,11 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
     if(newCompany)return
     void import('../admin/Directory')
     void import('../Overview')
-    if(!import.meta.env.DEV)return
+    if(!import.meta.env.DEV&&!import.meta.env.VITE_DEMO_PASSWORD)return
     const controller=new AbortController()
     api.get('/auth/demo-accounts',{signal:controller.signal})
       .then(({data})=>{if(!controller.signal.aborted)setDemos(data.accounts)})
-      .catch(()=>{if(!controller.signal.aborted)setDemos([
+      .catch(()=>{if(import.meta.env.DEV&&!controller.signal.aborted)setDemos([
         {label:'Admin',email:'admin@caliberconnect.test'},
         {label:'Customer',email:'customer@caliberconnect.test'}
       ])})

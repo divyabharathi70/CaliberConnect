@@ -7,6 +7,7 @@ export const env = z.object({
   JWT_SECRET: z.string().trim().min(48),
   JWT_EXPIRES_IN: z.string().trim().regex(/^\d+(?:s|m|h|d)$/).default('1h'),
   GOOGLE_CLIENT_ID:z.string().trim().min(1).optional(),
+  DEMO_ACCOUNTS_ENABLED:z.enum(['true','false']).default('false'),
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/.+/),
   REDIS_URL: z.string().url(),
   SMTP_URL:z.string().optional(),
