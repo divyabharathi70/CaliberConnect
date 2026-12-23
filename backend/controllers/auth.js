@@ -6,8 +6,6 @@ import { Company, User } from '../models/accounts.js'
 import { check, enabled, issue, profile, sessionCookieName, sessionCookieOptions } from '../middleware/auth.js'
 import {env} from '../config/env.js'
 import * as schema from '../validators/auth.js'
-import {demoAccounts} from '../services/demoAgents.js'
-import {demoAccountsEnabled} from '../config/demo.js'
 
 const googleClient=new OAuth2Client()
 
@@ -50,14 +48,6 @@ function issueSession(res,user){
   const expiresAt=jwt.decode(token)?.exp*1000
   res.cookie(sessionCookieName,token,{...sessionCookieOptions,maxAge:Math.max(0,expiresAt-Date.now())})
   return res.json({user:profile(user)})
-}
-export async function demoLogin(req,res){
-  check(demoAccountsEnabled(),404,'Resource not found')
-  const email=String(req.body?.email||'').trim().toLowerCase()
-  check((await demoAccounts()).some(account=>account.email===email),404,'Demo account not found')
-  const user=await User.findOne({email,isActive:true})
-  check(await enabled(user),403,'Demo account is unavailable')
-  return issueSession(res,user)
 }
 export async function google(req,res){
   const {credential,mode,companyName}=schema.google.parse(req.body)
