@@ -28,7 +28,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
   const [show,setShow]=useState(false)
   const [error,setError]=useState('')
   const [demos,setDemos]=useState<{label:string,email:string}[]>([])
-  const demoPassword=import.meta.env.VITE_DEMO_PASSWORD??''
+  const demoPassword='123456789012'
   const [googleScale,setGoogleScale]=useState(1)
   const {register,reset,getValues,handleSubmit,formState:{errors,isSubmitting}}=useForm<Values>({
     resolver:zodResolver(newCompany?registration:signIn)
@@ -116,7 +116,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
       <div className="grid grid-cols-2 gap-2">
         {demos.map(({label,email})=><button key={email} type="button" disabled={isSubmitting}
           className="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left text-sm font-semibold text-blue-800 hover:border-blue-300 hover:bg-blue-50"
-          onClick={()=>{reset({email,password:demoPassword});setError('');notify('');setShow(false)}}>
+          onClick={()=>{reset({email,password:demoPassword});setError('');notify('');setShow(true)}}>
           {label}
         </button>)}
       </div>
