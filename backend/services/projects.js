@@ -30,7 +30,7 @@ export function projectView(project,user){
   }:{}
   return {_id:data._id,projectName,projectKey,status,description,companyId,startDate,expectedEndDate,updatedAt,
     shareTechnicalDetails,...shared,
-    components:components.map(({_id,name,status})=>({_id,name,status})),
+    components:components.map(({_id,name,status,category})=>({_id,name,status,category})),
     versions:versions.filter(v=>v.status==='RELEASED').map(({_id,name,number,releaseDate})=>({_id,name,number,releaseDate}))}
 }
 export async function ticketCounts(user,ids){

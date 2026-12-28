@@ -42,7 +42,7 @@ export async function choices(path:string){
     if(items.length>=data.total||!data.items.length)return items
   }
 }
-type ProjectChoice=Person & {status:string,components:(Person & {status:string})[],versions:{_id:string,name:string,number:string,status?:string}[]}
+type ProjectChoice=Person & {status:string,components:(Person & {status:string,category?:string})[],versions:{_id:string,name:string,number:string,status?:string}[]}
 async function projectChoices(){
   const items:ProjectChoice[]=[]
   for(let page=1;;page++){
@@ -195,6 +195,7 @@ function Create({projects,options}:Props){
   const project=projects.find(p=>p._id===watch('projectId'))
   const assignedProjects=projects.filter(project=>project.status==='ACTIVE')
   const components=project?.components.filter(c=>c.status==='ACTIVE')??[]
+  const component=components.find(c=>c._id===watch('projectComponentId'))
   const types=Array.from(new Set(options.mappings.filter(m=>m.category===category).flatMap(m=>m.types)))
   async function submit(data:Form){
     try{
@@ -218,7 +219,8 @@ function Create({projects,options}:Props){
         {assignedProjects.map(p=><option value={p._id} key={p._id}>{p.name}</option>)}</select></label>
       {project&&<><label>Component<select {...register('projectComponentId')} required={!!project.components.length}>
         <option value="">Select component</option>
-        {components.map(c=><option value={c._id} key={c._id}>{c.name}</option>)}</select></label>
+        {components.map(c=><option value={c._id} key={c._id}>{c.name}{c.category?' · '+c.category:''}</option>)}</select></label>
+        {component&&<div className="rounded-lg border bg-slate-50 px-3 py-2"><span className="text-xs font-semibold text-slate-600">Component category</span><p className="text-sm text-slate-800">{component.category||'Not specified'}</p></div>}
         {!!project.components.length&&!components.length&&<small>This project has no active components.</small>}
         {!!project.versions.length&&<label>Version (optional)<select {...register('projectVersionId')}>
           <option value="">Select version</option>{project.versions.map(v=><option value={v._id} key={v._id}>{v.number} · {v.name}</option>)}</select></label>}</>}
