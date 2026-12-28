@@ -99,6 +99,8 @@ async function verifyRemoval(key,record){
   }else{
     if(key==='agents'){
       check(!await Ticket.exists({assignedAgentId:ref,deletedAt:null,status:activeStatus}),409,'Reassign active tickets before removing this agent')
+      check(!record.isActive,409,'Deactivate this account before deleting it')
+      return
     }
     check(!record.isActive,409,'Deactivate this account before deleting it')
     const dependencies=await Promise.all([

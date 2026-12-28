@@ -122,6 +122,7 @@ function Listing({resource,admin,online}:{resource:Section,admin:boolean,online?
   useLive('ticket:updated',updateCounts)
   const [records,set]=useState<{items:Entry[],total:number}>()
   const [editing,edit]=useState<Entry|null|undefined>()
+  const [expandedTeams,setExpandedTeams]=useState<Set<string>>(()=>new Set())
   const [removal,remove]=useState<Entry>()
   const [error,fail]=useState('')
   const [notice,notify]=useState('')
@@ -202,7 +203,12 @@ function Listing({resource,admin,online}:{resource:Section,admin:boolean,online?
       resource==='agents'&&groups.length>0?<div className="space-y-3 px-4 pb-4">
         {groups.map(team=>{
           const members=records.items.filter(agent=>((agent.departmentId as Entry)?._id??'null')===team.departmentId)
-          return <details className="rounded-lg border" key={team.departmentId} open={!!departmentId||undefined}>
+          if(team.departmentId==='null')return members.length?<div key="unassigned">{table(members)}</div>:null
+          return <details className="rounded-lg border" key={team.departmentId} open={!!departmentId||expandedTeams.has(team.departmentId)} onToggle={event=>{
+            const isOpen=event.currentTarget.open
+            setExpandedTeams(previous=>{if(previous.has(team.departmentId)===isOpen)return previous
+              const next=new Set(previous);if(isOpen)next.add(team.departmentId);else next.delete(team.departmentId);return next})
+          }}>
             <summary className="cursor-pointer px-4 py-3"><strong>{team.name}</strong>
               {team.description&&<p>{team.description}</p>}
             </summary>
@@ -218,7 +224,13 @@ function Listing({resource,admin,online}:{resource:Section,admin:boolean,online?
         <button aria-label="Next page" disabled={page*10>=records.total} onClick={()=>go(page+1)}><ChevronRight size={18}/></button>
       </div>}
     </div>
-    {editing!==undefined&&<Editor resource={resource} item={editing??undefined} close={()=>edit(undefined)} saved={()=>{edit(undefined);notify('Changes saved.');reload(n=>n+1);roster.reload();go(1)}}/>}
+    {editing!==undefined&&<Editor resource={resource} item={editing??undefined} close={()=>edit(undefined)} saved={values=>{
+      if(resource==='agents'){
+        const teamId=String(values.departmentId??'null')
+        setExpandedTeams(previous=>new Set([...previous,teamId]))
+      }
+      edit(undefined);notify('Changes saved.');reload(n=>n+1);roster.reload();if(resource!=='agents'||!editing)go(1)
+    }}/>}
     {decision&&<dialog open className="fixed inset-0 z-50 m-auto w-11/12 max-w-md rounded-xl border bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/50" aria-label="Confirm customer status change">
       <h3 className="text-lg font-semibold">{({APPROVE:'Approve customer registration',REJECT:'Reject customer registration',SUSPEND:'Suspend customer account',REACTIVATE:'Reactivate customer account'})[decision.action]}</h3>
       <p className="mt-2">{String(decision.item.name)} · {String(decision.item.email)}</p>
@@ -228,8 +240,9 @@ function Listing({resource,admin,online}:{resource:Section,admin:boolean,online?
         <button type="button" className="primary !w-auto px-4" disabled={decisionBusy} onClick={()=>void submitDecision()}>{decisionBusy?'Saving…':decision.action==='REJECT'?'Reject':'Confirm'}</button></div>
     </dialog>}
     {removal&&<ConfirmAction title={'Delete '+display(removal)+'?'}
-      impact={resource==='agents'||resource==='customers'
-        ?'This permanently removes an inactive account with no linked history. Reassign any active work before deactivating an agent.'
+      impact={resource==='agents'
+        ?'This permanently deletes the inactive agent. Linked records may no longer show the agent’s name. Reassign any active tickets first.'
+        :resource==='customers'?'This permanently removes an inactive account with no linked history.'
         :'This permanently removes an unused record. Existing accounts, projects, and ticket history may block deletion.'}
       confirm={()=>api.delete('/'+resource+'/'+removal._id)} close={()=>remove(undefined)}
       done={()=>{remove(undefined);notify('Record deleted.');go(1);reload(n=>n+1);roster.reload()}}/>}

@@ -135,7 +135,7 @@ export default function Details({id,user,options}:{id:string,user:Account,option
         <div className="rounded-xl bg-white border p-6"><h3 className="font-semibold mb-3">Issue description</h3><div className="whitespace-pre-wrap">{t.description}</div></div>
         {collaborationOpen&&<Suspense fallback={<div className="rounded-xl border bg-white p-5 text-slate-500">Loading internal collaboration…</div>}><Collaboration key={id} ticketId={id} user={{id:user.id,role:user.role}} inviteRequest={collaborationRequest.ticketId===id?collaborationRequest.version:0}/></Suspense>}
         {t.projectId&&<Suspense fallback={<p>Loading project…</p>}>
-          <ProjectContext id={t.projectId._id} componentId={t.projectComponentId} versionId={t.projectVersionId}/>
+          <ProjectContext id={t.projectId._id} componentId={t.projectComponentId} versionId={t.projectVersionId} hideRelatedTickets={admin}/>
         </Suspense>}
         {!!t.attachments?.length&&<div className="bg-white rounded-xl border p-5"><strong>Ticket and resolution files</strong>
           <Downloads path={path} files={t.attachments} removable={file=>customer&&active&&t.status==='OPEN'&&!reassign&&file.uploadedBy===user.id} removed={()=>void refresh()}/>

@@ -8,7 +8,7 @@ import {useResource} from '../../hooks/useResource'
 import {Loading,Pages} from '../../components/common/Support'
 const ProjectEditor=lazy(()=>import('../Projects').then(module=>({default:module.ProjectEditor})))
 
-type Props={resource:Section,item?:Entry,close:()=>void,saved:()=>void}
+type Props={resource:Section,item?:Entry,close:()=>void,saved:(values:Record<string,unknown>)=>void}
 const rules:Record<string,z.ZodType>={
   email:z.email().max(254),contactEmail:z.email().max(254),
   companyName:z.string().min(2).max(150),
@@ -24,6 +24,9 @@ const rules:Record<string,z.ZodType>={
 const tags=z.array(z.string().max(80)).max(30)
 export default function Editor({resource,item,close,saved}:Props){
   const modal=useRef<HTMLDialogElement>(null)
+  const confirmation=useRef<HTMLDialogElement>(null)
+  const [pendingChange,setPendingChange]=useState<Record<string,unknown>>()
+  const [savingChange,setSavingChange]=useState(false)
   const [options,setOptions]=useState<Entry[]>([])
   const [error,setError]=useState('')
   const [newProject,openProject]=useState(false)
@@ -56,6 +59,11 @@ export default function Editor({resource,item,close,saved}:Props){
   useEffect(()=>{
     if(options.length && item?.departmentId) resetField('departmentId',{defaultValue:(item.departmentId as Entry)._id})
   },[options,item,resetField])
+  useEffect(()=>{
+    const dialog=confirmation.current
+    if(pendingChange&&!dialog?.open)dialog?.showModal()
+    if(!pendingChange&&dialog?.open)dialog.close()
+  },[pendingChange])
   async function submit(values:Record<string,string>){
     const body:Record<string,unknown>={}
     let valid=true
@@ -69,23 +77,28 @@ export default function Editor({resource,item,close,saved}:Props){
         valid=false
       }else body[key]=key==='isActive'?raw==='Active':parsed.data
     }
+    if(resource==='agents'&&item)body.skills=Array.isArray(item.skills)?item.skills:[]
     if(resource==='customers'&&item)body.isActive=item.isActive===true
     if(!valid)return
     if(company)body.projectIds=projectIds
-    if(item && item.isActive!==undefined && item.isActive!==body.isActive &&
-      !window.confirm('Change access for '+display(item)+'?')) return
+    if(item && item.isActive!==undefined && item.isActive!==body.isActive){setPendingChange(body);return}
+    await saveBody(body)
+  }
+  async function saveBody(body:Record<string,unknown>){
+    setSavingChange(true)
     try{
       if(item) await api.put('/'+resource+'/'+item._id,body)
       else await api.post('/'+resource,body)
-      saved()
+      saved(body)
     }catch(e){
       const response=(e as {response?:{data?:{fields?:Record<string,string[]>}}}).response?.data
       const details=Object.entries(response?.fields??{}).flatMap(([field,messages])=>
         (messages??[]).map(message=>(labels[field]??field)+': '+message))
       setError(details.length?details.join(' '):errorText(e))
-    }
+    }finally{setSavingChange(false);setPendingChange(undefined)}
   }
   return <dialog ref={modal} onCancel={event=>{
+    if(event.target!==event.currentTarget)return
     if(newProject){event.preventDefault();openProject(false)}
     else close()
   }} className={'rounded-xl p-6 text-slate-900 backdrop:bg-slate-900/40 '+(newProject?'w-11/12 max-w-4xl':'w-[460px] max-w-[95vw]')}>
@@ -115,11 +128,18 @@ export default function Editor({resource,item,close,saved}:Props){
         {projectNotice&&<p role="status" className="mt-2 text-green-700">{projectNotice}</p>}
       </fieldset>}
       {resource==='departments'&&<p className="text-xs">Each listed issue type applies to every listed category. Separate entries with commas. Edit Support agents to add, transfer or remove members.</p>}
-      {resource==='agents'&&<p className="text-xs">Reassign active tickets before changing membership. Select No department to remove membership. The limit applies to new assignments.</p>}
+      {resource==='agents'&&<p className="text-xs">To deactivate this agent, set Status to Inactive and save. Reassign any active tickets first. Select No department to remove department membership.</p>}
       {resource==='companies'&&<p className="text-xs">Verify the company and contact before activation. Customer accounts must also be activated individually.</p>}
       {error&&<small role="alert">{error}</small>}
       <button className="primary" disabled={isSubmitting || (source==='companies'&&!options.length)}>{isSubmitting?'Saving…':'Save changes'}</button>
     </form>
+    <dialog ref={confirmation} aria-label="Confirm status change" onCancel={event=>{event.preventDefault();event.stopPropagation();if(!savingChange)setPendingChange(undefined)}}
+      className="m-auto w-11/12 max-w-md rounded-xl border bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-900/50">
+      <h3 className="text-lg font-semibold">Confirm status change</h3>
+      <p className="mt-2 text-sm text-slate-600">Set {item?display(item):'this account'} to {pendingChange?.isActive?'Active':'Inactive'}?</p>
+      <div className="mt-5 flex justify-end gap-3"><button type="button" className="rounded-lg border px-4 py-2" disabled={savingChange} onClick={()=>setPendingChange(undefined)}>Cancel</button>
+        <button type="button" className="primary !w-auto px-4" disabled={savingChange} onClick={()=>{if(pendingChange)void saveBody(pendingChange)}}>{savingChange?'Saving…':'Confirm'}</button></div>
+    </dialog>
     {newProject&&company&&<Suspense fallback={<p>Loading project form…</p>}>
       <ProjectEditor lockedCompany={{_id:company._id,companyName:company.companyName??''}} done={id=>{
         openProject(false)

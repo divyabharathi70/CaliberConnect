@@ -231,7 +231,7 @@ function TextDetails({fields,item}:{fields:string[][],item:ProjectRecord}){
   </dl>
 }
 
-export function ProjectContext({id,componentId,versionId}:{id:string,componentId?:string,versionId?:string}){
+export function ProjectContext({id,componentId,versionId,hideRelatedTickets=false}:{id:string,componentId?:string,versionId?:string,hideRelatedTickets?:boolean}){
   const {data,error,reload}=useProject(id)
   if(!data)return <Loading error={error} reload={reload}/>
   const component=data.components.find(c=>c._id===componentId)
@@ -244,7 +244,7 @@ export function ProjectContext({id,componentId,versionId}:{id:string,componentId
     {version&&<div><strong>{version.name} · {version.number}</strong>
       {version.releaseDate&&<p>{version.releaseDate.slice(0,10)}</p>}<p>{version.releaseNotes}</p></div>}
     {!!data.documents?.length&&<Downloads path={'/projects/'+id} segment="documents" files={data.documents}/>}
-    <RelatedTickets item={data} componentId={componentId}/>
+    {!hideRelatedTickets&&<RelatedTickets item={data} componentId={componentId}/>}
     <Link to={'/workspace/projects/'+id}>View Full Project Details</Link>
   </article>
 }
