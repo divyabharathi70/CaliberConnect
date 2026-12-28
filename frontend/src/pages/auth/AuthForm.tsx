@@ -116,7 +116,7 @@ export default function AuthForm({registerMode:newCompany,enter,notify}:Props){
       <div className="grid grid-cols-2 gap-2">
         {demos.map(({label,email})=><button key={email} type="button" disabled={isSubmitting}
           className="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left text-sm font-semibold text-blue-800 hover:border-blue-300 hover:bg-blue-50"
-          onClick={()=>{reset({email,password:demoPassword});setError('');notify('');setShow(true)}}>
+          onClick={()=>{reset({email,password:demoPassword});setError('');notify('');setShow(false)}}>
           {label}
         </button>)}
       </div>
